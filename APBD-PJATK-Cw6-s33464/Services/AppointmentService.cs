@@ -68,15 +68,16 @@ public class AppointmentService(IConfiguration configuration) : IAppointmentServ
         return result;
     }
 
-    public async Task<AppointmentDetailsDto> GetAppointmentByIdAsync(int id, CancellationToken cancellationToken = default)
+public async Task<AppointmentDetailsDto> GetAppointmentByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         await using var connection = new SqlConnection(configuration.GetConnectionString("DefaultConnection"));
         await using var command = new SqlCommand();
 
         command.Connection = connection;
+        
         command.CommandText = @"
             SELECT a.IdAppointment, a.AppointmentDate, a.Status, a.Reason, a.InternalNotes, a.CreatedAt,
-                   p.FirstName AS PatientFirstName, p.LastName AS PatientLastName, p.Email AS PatientEmail, p.Phone AS PatientPhone,
+                   p.FirstName AS PatientFirstName, p.LastName AS PatientLastName, p.Email AS PatientEmail,
                    d.FirstName + ' ' + d.LastName AS DoctorFullName, d.LicenseNumber AS DoctorLicenseNumber
             FROM dbo.Appointments a
             JOIN dbo.Patients p ON a.IdPatient = p.IdPatient
@@ -95,18 +96,20 @@ public class AppointmentService(IConfiguration configuration) : IAppointmentServ
 
         return new AppointmentDetailsDto
         {
-            IdAppointment = reader.GetInt32(0),
-            AppointmentDate = reader.GetDateTime(1),
-            Status = reader.GetString(2),
-            Reason = reader.GetString(3),
-            InternalNotes = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
-            CreatedAt = reader.GetDateTime(5),
-            PatientFirstName = reader.GetString(6),
-            PatientLastName = reader.GetString(7),
-            PatientEmail = reader.GetString(8),
-            PatientPhone = reader.IsDBNull(9) ? string.Empty : reader.GetString(9),
-            DoctorFullName = reader.GetString(10),
-            DoctorLicenseNumber = reader.GetString(11)
+            IdAppointment = reader.GetInt32(reader.GetOrdinal("IdAppointment")),
+            AppointmentDate = reader.GetDateTime(reader.GetOrdinal("AppointmentDate")),
+            Status = reader.GetString(reader.GetOrdinal("Status")),
+            Reason = reader.GetString(reader.GetOrdinal("Reason")),
+            InternalNotes = reader.IsDBNull(reader.GetOrdinal("InternalNotes")) ? string.Empty : reader.GetString(reader.GetOrdinal("InternalNotes")),
+            CreatedAt = reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
+            PatientFirstName = reader.GetString(reader.GetOrdinal("PatientFirstName")),
+            PatientLastName = reader.GetString(reader.GetOrdinal("PatientLastName")),
+            PatientEmail = reader.GetString(reader.GetOrdinal("PatientEmail")),
+            
+            PatientPhone = "Brak numeru",
+            
+            DoctorFullName = reader.GetString(reader.GetOrdinal("DoctorFullName")),
+            DoctorLicenseNumber = reader.GetString(reader.GetOrdinal("DoctorLicenseNumber"))
         };
     }
 
