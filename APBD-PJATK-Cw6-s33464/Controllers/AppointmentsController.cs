@@ -1,94 +1,90 @@
 ﻿using APBD_PJATK_Cw6_s33464.DTOs;
-using APBD_PJATK_Cw6_s33464.Repositories;
+using APBD_PJATK_Cw6_s33464.Exceptions;
+using APBD_PJATK_Cw6_s33464.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
 
 namespace APBD_PJATK_Cw6_s33464.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AppointmentsController : ControllerBase
+public class AppointmentsController(IAppointmentService service) : ControllerBase
 {
-    private readonly IAppointmentsRepository _repository;
-
-    public AppointmentsController(IAppointmentsRepository repository)
-    {
-        _repository = repository;
-    }
-
     [HttpGet]
-    public async Task<IActionResult> GetAppointments([FromQuery] string? status,
-        [FromQuery] string? patientLastName)
+    public async Task<IActionResult> GetAppointments([FromQuery] string? status, [FromQuery] string? patientLastName, CancellationToken cancellationToken)
     {
-        var result = await _repository.GetAppointmentsAsync(status, patientLastName);
+        var result = await service.GetAppointmentsAsync(status, patientLastName, cancellationToken);
         return Ok(result);
     }
 
     [HttpGet("{idAppointment}")]
-    public async Task<IActionResult> GetAppointment(int idAppointment)
+    public async Task<IActionResult> GetAppointment(int idAppointment, CancellationToken cancellationToken)
     {
-        var appointment = await _repository.GetAppointmentByIdAsync(idAppointment);
-        if  (appointment == null) 
-            return NotFound(new ErrorResponseDto { Message = "Appointment not found" });
-        return Ok(appointment);
+        try
+        {
+            var appointment = await service.GetAppointmentByIdAsync(idAppointment, cancellationToken);
+            return Ok(appointment);
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new ErrorResponseDto { Message = ex.Message });
+        }
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateAppointment([FromBody] CreateAppointmentRequestDto request)
+    public async Task<IActionResult> CreateAppointment(CreateAppointmentRequestDto request, CancellationToken cancellationToken)
     {
-        if (request.AppointmentDate < DateTime.Now)
-            return BadRequest(new ErrorResponseDto { Message = "Termin wizyty nie może być w przeszłości." });
-
-        if (!await _repository.IsDoctorAvailableAsync(request.IdDoctor, request.AppointmentDate))
-            return Conflict(new ErrorResponseDto { Message = "Lekarz ma już zaplanowaną wizytę w tym terminie." });
-
         try
         {
-            var newId = await _repository.CreateAppointmentAsync(request);
+            var newId = await service.CreateAppointmentAsync(request, cancellationToken);
             return CreatedAtAction(nameof(GetAppointment), new { idAppointment = newId }, null);
         }
-        catch (SqlException ex) when (ex.Number == 547)
+        catch (BadRequestException ex)
         {
-            return BadRequest(new ErrorResponseDto { Message = "Podany pacjent lub lekarz nie istnieje." });
+            return BadRequest(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(new ErrorResponseDto { Message = ex.Message });
         }
     }
+
     [HttpPut("{idAppointment}")]
-    public async Task<IActionResult> UpdateAppointment(int idAppointment, UpdateAppointmentRequestDto request)
+    public async Task<IActionResult> UpdateAppointment(int idAppointment, UpdateAppointmentRequestDto request, CancellationToken cancellationToken)
     {
-        var currentAppointment = await _repository.GetAppointmentByIdAsync(idAppointment);
-        if (currentAppointment == null)
-            return NotFound(new ErrorResponseDto { Message = "Wizyta o podanym ID nie istnieje." });
-
-        if (currentAppointment.Status == "Completed" && currentAppointment.AppointmentDate != request.AppointmentDate)
-            return Conflict(new ErrorResponseDto { Message = "Nie można zmienić terminu zakończonej wizyty." });
-
-        if (!await _repository.IsDoctorAvailableAsync(request.IdDoctor, request.AppointmentDate, idAppointment))
-            return Conflict(new ErrorResponseDto { Message = "Lekarz ma już zaplanowaną wizytę w tym terminie." });
-
         try
         {
-            await _repository.UpdateAppointmentAsync(idAppointment, request);
+            await service.UpdateAppointmentAsync(idAppointment, request, cancellationToken);
             return Ok();
         }
-        catch (SqlException ex) when (ex.Number == 547)
+        catch (NotFoundException ex)
         {
-            return BadRequest(new ErrorResponseDto { Message = "Podany pacjent lub lekarz nie istnieje." });
+            return NotFound(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (BadRequestException ex)
+        {
+            return BadRequest(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(new ErrorResponseDto { Message = ex.Message });
         }
     }
 
     [HttpDelete("{idAppointment}")]
-    public async Task<IActionResult> DeleteAppointment(int idAppointment)
+    public async Task<IActionResult> DeleteAppointment(int idAppointment, CancellationToken cancellationToken)
     {
-        var currentStatus = await _repository.GetAppointmentStatusAsync(idAppointment);
-        
-        if (currentStatus == null)
-            return NotFound(new ErrorResponseDto { Message = "Wizyta o podanym ID nie istnieje." });
-
-        if (currentStatus == "Completed")
-            return Conflict(new ErrorResponseDto { Message = "Nie można usunąć zakończonej wizyty." });
-
-        await _repository.DeleteAppointmentAsync(idAppointment);
-        
-        return NoContent();
+        try
+        {
+            await service.DeleteAppointmentAsync(idAppointment, cancellationToken);
+            return NoContent();
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(new ErrorResponseDto { Message = ex.Message });
+        }
     }
 }
