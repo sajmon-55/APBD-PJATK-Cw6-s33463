@@ -17,7 +17,7 @@ public class AppointmentsController(IAppointmentService service) : ControllerBas
     }
 
     [HttpGet("{idAppointment}")]
-    public async Task<IActionResult> GetAppointment(int idAppointment, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAppointment([FromRoute] int idAppointment, CancellationToken cancellationToken)
     {
         try
         {
@@ -49,7 +49,7 @@ public class AppointmentsController(IAppointmentService service) : ControllerBas
     }
 
     [HttpPut("{idAppointment}")]
-    public async Task<IActionResult> UpdateAppointment(int idAppointment, UpdateAppointmentRequestDto request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateAppointment([FromRoute]int idAppointment, [FromBody]UpdateAppointmentRequestDto request, CancellationToken cancellationToken)
     {
         try
         {
