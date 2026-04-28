@@ -1,4 +1,6 @@
-﻿namespace APBD_PJATK_Cw6_s33464.DTOs;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace APBD_PJATK_Cw6_s33464.DTOs;
 
 public class AppointmentDetailsDto
 {
@@ -6,7 +8,6 @@ public class AppointmentDetailsDto
     public DateTime AppointmentDate { get; set; }
     public string Status { get; set; } = string.Empty;
     public string Reason { get; set; } = string.Empty;
-    // Szczegóły rozszerzone
     public string PatientFirstName { get; set; } = string.Empty;
     public string PatientLastName { get; set; } = string.Empty;
     public string PatientEmail { get; set; } = string.Empty;
